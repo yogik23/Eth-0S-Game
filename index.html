@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Game Gagak</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .blur-wrapper {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: url('https://images.unsplash.com/photo-1557683304-673a23048d34?auto=format&fit=crop&w=1600&q=80') no-repeat center center;
+      background-size: cover;
+      filter: blur(8px);
+      z-index: -1;
+    }
+
+    .content {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+
+    #game {
+      display: grid;
+      grid-template-columns: repeat(2, 100px);
+      gap: 40px;
+      margin-top: 30px;
+    }
+
+    .card {
+      width: 100px;
+      height: 100px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(
+        -45deg,
+        rgba(255, 94, 0, 0.6),
+        rgba(255, 165, 0, 0.6),
+        rgba(255, 255, 0, 0.6),
+        rgba(50, 215, 94, 0.6),
+        rgba(0, 255, 255, 0.6),
+        rgba(47, 66, 216, 0.6),
+        rgba(238, 130, 238, 0.6)
+      );
+      background-size: 400% 400%;
+      animation: gradientMove 10s ease infinite;
+      box-shadow: 0 0 8px rgba(0,0,0,0.3);
+      overflow: hidden;
+    }
+
+    @keyframes gradientMove {
+      0% {
+        background-position: 0% 50%;
+      }
+      50% {
+        background-position: 100% 50%;
+      }
+      100% {
+        background-position: 0% 50%;
+      }
+    }
+
+    .card:hover {
+      transform: scale(1.05);
+    }
+
+    .card img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      filter: drop-shadow(0 0 4px black) brightness(1.2);
+    }
+
+    #popup {
+      position: fixed;
+      top: 30%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: white;
+      border: 1px solid #333;
+      padding: 20px;
+      z-index: 999;
+      display: none;
+      border-radius: 10px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.3);
+    }
+
+    button {
+      margin: 5px;
+      padding: 10px 15px;
+      border: none;
+      background: #333;
+      color: white;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      background: #999;
+      cursor: default;
+    }
+  </style>
+</head>
+<body>
+  <div class="blur-wrapper"></div>
+
+  <div class="content">
+    <h2>Find 3 Eth OS (Level <span id="levelDisplay">1</span>)</h2>
+
+    <div id="game">
+      <!-- Kotak permainan -->
+      <div class="card"><img src="https://via.placeholder.com/100" /></div>
+      <div class="card"><img src="https://via.placeholder.com/100" /></div>
+      <div class="card"><img src="https://via.placeholder.com/100" /></div>
+      <div class="card"><img src="https://via.placeholder.com/100" /></div>
+    </div>
+  </div>
+
+  <div id="popup">
+    <!-- Popup game -->
+  </div>
+</body>
+</html>
+
+<script>
+  let level = 1;
+  const maxLevel = 10;
+  let found = 0;
+  let hasClickedLinkPerLevel = {};
+  let isGameOver = false;
+
+  const crowImg = "https://ethos.vision/assets/Logo_mono-CqPyZQRb.png";
+  const skullImg = "https://www.pngarts.com/files/3/Bone-Skull-PNG-Free-Download.png";
+
+  function generateCards(level) {
+    const totalCards = level + 3;
+    const cards = Array(totalCards).fill("skull");
+
+    const gagakIndexes = new Set();
+    while (gagakIndexes.size < 3) {
+      gagakIndexes.add(Math.floor(Math.random() * totalCards));
+    }
+
+    for (const idx of gagakIndexes) {
+      cards[idx] = "crow";
+    }
+
+    return cards;
+  }
+
+  function renderGrid() {
+    const game = document.getElementById("game");
+    game.innerHTML = "";
+    document.getElementById("levelDisplay").textContent = level;
+    found = 0;
+    isGameOver = false;
+
+    const cards = generateCards(level);
+    const columns = Math.ceil(Math.sqrt(cards.length));
+    game.style.gridTemplateColumns = `repeat(${columns}, 80px)`;
+
+    cards.forEach((type, index) => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.dataset.clicked = "false";
+
+      card.onclick = () => {
+        if (card.dataset.clicked === "true" || isGameOver) return;
+
+        card.dataset.clicked = "true";
+        const img = document.createElement("img");
+        img.src = type === "crow" ? crowImg : skullImg;
+        card.appendChild(img);
+
+        if (type === "crow") {
+          found++;
+          if (found === 3) {
+            setTimeout(nextLevel, 500);
+          }
+        } else {
+          setTimeout(gameOver, 50);
+        }
+      };
+
+      game.appendChild(card);
+    });
+  }
+
+  function gameOver() {
+    isGameOver = true;
+    const popup = document.getElementById("popup");
+    let popupHTML = `<p>You Noob!</p>`;
+
+    if (level === 1) {
+      popupHTML += `<button onclick="retryGame()">Restart Game</button>`;
+    } else {
+      const hasClicked = hasClickedLinkPerLevel[level] === true;
+
+      popupHTML += `<button onclick="retryGame()">Restart Game</button>`;
+
+      if (!hasClicked) {
+        popupHTML += `
+          <button id="retryLevel" onclick="retryLevel()" disabled style="opacity: 0.5;">Restart this level</button>
+          <button onclick="continueViaLink()">Like Post for Restart this level</button>
+        `;
+      } else {
+        popupHTML += `
+          <button onclick="retryLevel()">Restart this level</button>
+        `;
+      }
+    }
+
+    popup.innerHTML = popupHTML;
+    popup.style.display = "block";
+  }
+
+  function retryGame() {
+    level = 1;
+    document.getElementById("popup").style.display = "none";
+    startLevel();
+  }
+
+  function retryLevel() {
+    document.getElementById("popup").style.display = "none";
+    startLevel();
+  }
+
+  function continueViaLink() {
+    const links = [
+      "https://x.com/intent/like?tweet_id=1952418306721186092",
+      "https://x.com/intent/like?tweet_id=1951331078481805810",
+      "https://x.com/intent/like?tweet_id=1948777706696351888"
+    ];
+    const randomIndex = Math.floor(Math.random() * links.length);
+    window.open(links[randomIndex], '_blank');
+    hasClickedLinkPerLevel[level] = true;
+
+    const retryBtn = document.getElementById("retryLevel");
+    if (retryBtn) {
+      retryBtn.disabled = false;
+      retryBtn.style.opacity = "1";
+    }
+
+    const popup = document.getElementById("popup");
+    const buttons = popup.querySelectorAll("button");
+    buttons.forEach(btn => {
+      if (btn.innerText.toLowerCase().includes("like post")) {
+        btn.style.display = "none";
+      }
+    });
+  }
+
+  function nextLevel() {
+    if (level >= maxLevel) {
+      const popup = document.getElementById("popup");
+      popup.innerHTML = `<p>🎉 Congratulations, you've completed all levels!</p><button onclick="retryGame()">Restart from Level 1</button>`;
+      popup.style.display = "block";
+    } else {
+      level++;
+      hasClickedLinkPerLevel[level] = false;
+      startLevel();
+    }
+  }
+
+  function startLevel() {
+    renderGrid();
+  }
+
+  startLevel();
+</script>
+</body>
+</html>
